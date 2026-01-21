@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Pocket City v2</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<style>
+body{margin:0;background:#222;color:white;overflow:hidden;font-family:sans-serif}
+#ui{position:fixed;top:0;left:0;right:0;background:#111;padding:6px;display:flex;gap:10px;z-index:2;font-size:14px}
+#toolbar{position:fixed;bottom:0;left:0;right:0;background:#111;padding:6px;display:flex;gap:6px;overflow-x:auto;z-index:2}
+button{background:#333;color:white;border:none;padding:6px 10px;border-radius:6px;white-space:nowrap}
+canvas{position:absolute;inset:0;background:#4c9f70}
+#login{position:fixed;inset:0;background:#000c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;z-index:5}
+input{padding:10px;font-size:18px;text-align:center;border-radius:6px;border:none;width:200px}
+</style>
+</head>
+<body>
+
+<div id="login">
+  <h2>Pocket City</h2>
+  <input id="code" maxlength="4" placeholder="Código 4 dígitos">
+  <button onclick="enter()">Entrar</button>
+  <div id="msg"></div>
+</div>
+
+<div id="ui">
+  💰 <span id="money">10000</span>
+  👥 <span id="pop">0</span>
+  😊 <span id="happy">100</span>
+  <button onclick="save()">💾 Salvar</button>
+</div>
+
+<canvas id="c"></canvas>
+
+<div id="toolbar">
+  <button onclick="tool='road'">🛣️ Rua</button>
+  <button onclick="tool='res'">🏠 Res</button>
+  <button onclick="tool='resH'">🏢 Res+</button>
+  <button onclick="tool='com'">🏬 Com</button>
+  <button onclick="tool='ind'">🏭 Ind</button>
+</div>
+
+<script>
+const canvas = document.getElementById("c");
+const ctx = canvas.getContext("2d");
+
+let W,H;
+function resize(){
+  W=canvas.width=innerWidth;
+  H=canvas.height=innerHeight;
+}
+onresize=resize; resize();
+
+let cam={x:0,y:0,zoom:1};
+let dragging=false,last={x:0,y:0};
+
+canvas.addEventListener("pointerdown",e=>{
+  dragging=true; last.x=e.clientX; last.y=e.clientY;
+});
+canvas.addEventListener("pointermove",e=>{
+  if(dragging){
+    cam.x+=(e.clientX-last.x)/cam.zoom;
+    cam.y+=(e.clientY-last.y)/cam.zoom;
+    last.x=e.clientX; last.y=e.clientY;
+  }
+});
+canvas.addEventListener("pointerup",()=>dragging=false);
+
+canvas.addEventListener("wheel",e=>{
+  cam.zoom+=e.deltaY*-0.001;
+  cam.zoom=Math.min(Math.max(cam.zoom,0.5),2);
+});
+
+let size=30;
+let grid=[...Array(size*size)].map(()=>({t:""}));
+let tool="road";
+let money=10000,pop=0,happy=100;
+let cars=[];
+let code="";
+
+function enter(){
+  code=document.getElementById("code").value;
+  if(!/^\d{4}$/.test(code)) return msg.textContent="Use 4 dígitos";
+  let saved=localStorage.getItem("city_"+code);
+  if(saved) grid=JSON.parse(saved);
+  document.getElementById("login").style.display="none";
+}
+
+function save(){
+  localStorage.setItem("city_"+code,JSON.stringify(grid));
+  alert("Salvo!");
+}
+
+canvas.addEventListener("click",e=>{
+  const x=(e.clientX-W/2)/cam.zoom-cam.x;
+  const y=(e.clientY-H/2)/cam.zoom-cam.y;
+  const gx=Math.floor(x/32);
+  const gy=Math.floor(y/32);
+  if(gx>=0&&gy>=0&&gx<size&&gy<size){
+    grid[gy*size+gx].t=tool;
+  }
+});
+
+function draw(){
+  ctx.setTransform(cam.zoom,0,0,cam.zoom,W/2+cam.x*cam.zoom,H/2+cam.y*cam.zoom);
+  ctx.clearRect(-W,-H,W*2,H*2);
+
+  for(let y=0;y<size;y++){
+    for(let x=0;x<size;x++){
+      let t=grid[y*size+x].t;
+      ctx.fillStyle="#3c8f5c";
+      if(t==="road")ctx.fillStyle="#555";
+      if(t==="res")ctx.fillStyle="#6fcf6f";
+      if(t==="resH")ctx.fillStyle="#2e7d32";
+      if(t==="com")ctx.fillStyle="#4fa3ff";
+      if(t==="ind")ctx.fillStyle="#ffb74d";
+      ctx.fillRect(x*32,y*32,31,31);
+    }
+  }
+
+  cars.forEach(c=>{
+    ctx.fillStyle="yellow";
+    ctx.fillRect(c.x-3,c.y-3,6,6);
+  });
+
+  requestAnimationFrame(draw);
+}
+
+function update(){
+  cars.forEach(c=>{
+    c.x+=c.vx;
+    c.y+=c.vy;
+  });
+  cars=cars.filter(c=>c.x>=0&&c.y>=0&&c.x<size*32&&c.y<size*32);
+}
+
+setInterval(update,30);
+setInterval(()=>{
+  if(cars.length<20){
+    cars.push({x:Math.random()*size*32,y:Math.random()*size*32,vx:Math.random()*2-1,vy:Math.random()*2-1});
+  }
+},500);
+
+draw();
+</script>
+</body>
+</html>
